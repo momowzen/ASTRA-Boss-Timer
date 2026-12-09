@@ -90,6 +90,7 @@ const LANG = {
       Chaiflock: "Chaiflock", Benji: "Benji", Libitina: "Libitina",
       Rakajeth: "Rakajeth", Icaruthia: "Icaruthia", Motti: "Motti",
       Camalia: "Camalia", Nevaeh: "Nevaeh", Tumier: "Tumier", Nerucas: "Nerucas", Dumenta: "Dumenta",       Lucus: "Lucus",
+      Pogar: "Pogar",
       Test: "Test"
     }
   },
@@ -184,6 +185,7 @@ const LANG = {
       Chaiflock: "샤이프락", Benji: "벤지", Libitina: "리비티나",
       Rakajeth: "라카제스", Icaruthia: "이카루시아", Motti: "모티",
       Camalia: "카말리아", Nevaeh: "네바", Tumier: "투미어", Nerucas: "네루카스", Dumenta: "두멘타",       Lucus: "루크스",
+      Pogar: "포가르",
       Test: "테스트"
     }
   },
@@ -278,6 +280,7 @@ const LANG = {
       Chaiflock: "シャイフロック", Benji: "ベンジー", Libitina: "リビティーナ",
       Rakajeth: "ラカゼス", Icaruthia: "イカルシア", Motti: "モティ",
       Camalia: "カマリア", Nevaeh: "ネバ", Tumier: "トゥミエル", Nerucas: "ネルカス", Dumenta: "ドゥメンタ",       Lucus: "ルクス",
+      Pogar: "ポガル",
       Test: "テスト"
     }
   },
@@ -372,6 +375,7 @@ const LANG = {
       Chaiflock: "夏普洛", Benji: "斑吉", Libitina: "利毕提娜",
       Rakajeth: "拉卡爵司", Icaruthia: "伊卡露西雅", Motti: "莫蒂",
       Camalia: "卡玛莉雅", Nevaeh: "涅巴", Tumier: "图米尔", Nerucas: "涅鲁卡斯", Dumenta: "杜门塔",       Lucus: "鲁库斯",
+      Pogar: "福加尔",
       Test: "测试"
     }
   }
@@ -398,12 +402,12 @@ const BOSSES_DATA = [
   { id: "Duplican", name: "Duplican", level: 93, respawn: 172800 },
   { id: "Shuliar", name: "Shuliar", level: 95, respawn: 126000 },
   { id: "Ringor", name: "Ringor", level: 95, weeklyRespawns: [{ day: 6, hour: 15, minute: 0 }] },
-  { id: "Roderick", name: "Roderick", level: 95, weeklyRespawns: [{ day: 5, hour: 20, minute: 0 }] },
+  { id: "Roderick", name: "Roderick", level: 95, weeklyRespawns: [{ day: 5, hour: 18, minute: 0 }] },
   { id: "Gareth", name: "Gareth", level: 98, respawn: 115200 },
   { id: "Titore", name: "Titore", level: 98, respawn: 133200 },
   { id: "Larba", name: "Larba", level: 98, respawn: 126000 },
   { id: "Catena", name: "Catena", level: 100, respawn: 126000 },
-  { id: "Auraq", name: "Auraq", level: 100, weeklyRespawns: [{ day: 5, hour: 23, minute: 0 }, { day: 3, hour: 22, minute: 0 }] },
+  { id: "Auraq", name: "Auraq", level: 100, weeklyRespawns: [{ day: 5, hour: 20, minute: 0 }, { day: 3, hour: 22, minute: 0 }] },
   { id: "Secreta", name: "Secreta", level: 100, respawn: 223200 },
   { id: "Ordo", name: "Ordo", level: 100, respawn: 223200 },
   { id: "Asta", name: "Asta", level: 100, respawn: 223200 },
@@ -421,6 +425,8 @@ const BOSSES_DATA = [
   { id: "Motti", name: "Motti", level: 135, weeklyRespawns: [{ day: 3, hour: 20, minute: 0 }, { day: 6, hour: 20, minute: 0 }] },
   { id: "Nevaeh", name: "Nevaeh", level: 140, weeklyRespawns: [{ day: 0, hour: 23, minute: 0 }] },
   { id: "Lucus", name: "Lucus", level: 145, weeklyRespawns: [{ day: 6, hour: 23, minute: 0 }] },
+  // Deadman's Land District 4
+  { id: "Pogar", name: "Pogar", level: 140, weeklyRespawns: [{ day: 5, hour: 23, minute: 0 }] },
   { id: "Test", name: "Test", level: 1, respawn: 305 }
 ];
 
