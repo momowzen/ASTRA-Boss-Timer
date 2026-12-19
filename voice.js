@@ -1,4 +1,5 @@
 import { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, VoiceConnectionStatus, entersState } from '@discordjs/voice';
+import { PermissionsBitField } from 'discord.js';
 import { Readable } from 'stream';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -26,6 +27,8 @@ let speakQueue = [];
 let isSpeaking = false;
 let idleTimer = null;
 let connectingPromise = null;
+let connectingVoiceId = null;
+let connectionEpoch = 0;
 let sentWorldBossSpawned = new Set();
 let ttsWorldBossMinutes = new Map();
 let warnedNoVoice = false;
@@ -49,28 +52,55 @@ export function initVoice(deps) {
 export function getVoiceConnection() { return voiceConnection; }
 
 export function disconnectVoice() {
+  connectionEpoch++;
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-  if (voiceConnection) { voiceConnection.destroy(); voiceConnection = null; }
+  const conn = voiceConnection;
+  voiceConnection = null;
   audioPlayer = null; isSpeaking = false; speakQueue = [];
+  if (conn && conn.state.status !== VoiceConnectionStatus.Destroyed) {
+    try { conn.destroy(); } catch (e) { console.warn('[VOICE] destroy failed:', e.message); }
+  }
 }
 
 export async function connectVoice() {
   const voiceId = config.voice;
-  if (!voiceId || voiceConnection) return;
-  if (connectingPromise) return connectingPromise;
-  connectingPromise = (async () => {
+  if (!voiceId) return;
+  if (voiceConnection && voiceConnection.state.status !== VoiceConnectionStatus.Destroyed) return;
+  if (voiceConnection) {
+    // Drop a stale destroyed connection so we can rejoin.
+    voiceConnection = null;
+    audioPlayer = null;
+  }
+  if (connectingPromise && connectingVoiceId === voiceId) return connectingPromise;
+
+  const epoch = connectionEpoch;
+  const attempt = (async () => {
     try {
       const channel = await client.channels.fetch(voiceId);
+      if (epoch !== connectionEpoch || config.voice !== voiceId) return;
       if (!channel) { console.warn('[VOICE] configured voice channel not found:', voiceId); return; }
       if (!channel.isVoiceBased()) { console.warn('[VOICE] configured channel is not a voice channel:', voiceId); return; }
       const guild = channel.guild;
-      audioPlayer = createAudioPlayer();
-      audioPlayer.on('error', e => {
-        console.error('[VOICE] Error:', e.message);
+
+      try {
+        const perms = channel.permissionsFor?.(guild.members?.me);
+        if (perms) {
+          const missing = [];
+          if (!perms.has(PermissionsBitField.Flags.ViewChannel)) missing.push('View Channel');
+          if (!perms.has(PermissionsBitField.Flags.Connect)) missing.push('Connect');
+          if (!perms.has(PermissionsBitField.Flags.Speak)) missing.push('Speak');
+          if (missing.length) console.warn(`[VOICE] Missing permissions in channel ${voiceId}: ${missing.join(', ')}`);
+        }
+      } catch {}
+
+      const player = createAudioPlayer();
+      audioPlayer = player;
+      player.on('error', e => {
+        console.error('[VOICE] Audio player error:', e.message);
         isSpeaking = false;
         if (speakQueue.length) speak(speakQueue.shift());
       });
-      audioPlayer.on(AudioPlayerStatus.Idle, () => {
+      player.on(AudioPlayerStatus.Idle, () => {
         isSpeaking = false;
         if (speakQueue.length) {
           speak(speakQueue.shift());
@@ -78,19 +108,48 @@ export async function connectVoice() {
           idleTimer = setTimeout(() => disconnectVoice(), 300000);
         }
       });
-      voiceConnection = joinVoiceChannel({
+
+      const conn = joinVoiceChannel({
         channelId: voiceId, guildId: guild.id,
         adapterCreator: guild.voiceAdapterCreator
       });
-      voiceConnection.on(VoiceConnectionStatus.Disconnected, async () => {
-        try { await Promise.race([entersState(voiceConnection, VoiceConnectionStatus.Signalling, 5000), entersState(voiceConnection, VoiceConnectionStatus.Connecting, 5000)]); }
-        catch { disconnectVoice(); }
+      voiceConnection = conn;
+
+      conn.on('stateChange', (oldState, newState) => {
+        const extra = newState.closeCode ? ` (closeCode=${newState.closeCode})` : '';
+        console.log(`[VOICE] Connection state: ${oldState.status} -> ${newState.status}${extra}`);
       });
-      voiceConnection.subscribe(audioPlayer);
+      conn.on('error', e => console.error('[VOICE] Connection error:', e.message));
+      conn.on(VoiceConnectionStatus.Ready, () => console.log(`[VOICE] Connected to voice channel ${voiceId}`));
+      conn.on(VoiceConnectionStatus.Disconnected, async () => {
+        const { reason, closeCode } = conn.state;
+        console.warn(`[VOICE] Disconnected from voice (reason=${reason}${closeCode ? `, closeCode=${closeCode}` : ''})`);
+        if (closeCode === 4014) {
+          console.warn('[VOICE] Voice close code 4014: missing Connect permission or channel rejected the bot.');
+          if (voiceConnection === conn) disconnectVoice();
+          return;
+        }
+        try {
+          await Promise.race([
+            entersState(conn, VoiceConnectionStatus.Signalling, 5000),
+            entersState(conn, VoiceConnectionStatus.Connecting, 5000)
+          ]);
+        } catch {
+          console.warn('[VOICE] Could not reconnect; leaving voice. Check channel permissions / network.');
+          if (voiceConnection === conn) disconnectVoice();
+        }
+      });
+      conn.subscribe(player);
     } catch (e) { console.error('[VOICE] Connect error:', e.message); }
-    connectingPromise = null;
   })();
-  return connectingPromise;
+
+  connectingPromise = attempt;
+  connectingVoiceId = voiceId;
+  try {
+    await attempt;
+  } finally {
+    if (connectingPromise === attempt) { connectingPromise = null; connectingVoiceId = null; }
+  }
 }
 
 export async function speak(text) {
@@ -98,8 +157,8 @@ export async function speak(text) {
     if (!warnedNoVoice) { warnedNoVoice = true; console.warn('[VOICE] TTS requested but no voice channel is configured (/setup voice_channel)'); }
     return;
   }
-  if (!voiceConnection) await connectVoice();
-  if (!voiceConnection || !audioPlayer) return;
+  if (!voiceConnection || voiceConnection.state.status === VoiceConnectionStatus.Destroyed) await connectVoice();
+  if (!voiceConnection || !audioPlayer || voiceConnection.state.status === VoiceConnectionStatus.Destroyed) return;
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   if (isSpeaking || audioPlayer.state.status !== AudioPlayerStatus.Idle) {
     speakQueue.push(text);

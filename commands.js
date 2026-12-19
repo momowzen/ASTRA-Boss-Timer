@@ -4,6 +4,7 @@ let config, timers, db, bossNameFn, tFn, formatJSTFn, BOSSES_DATA, TZ_OFFSET, LA
 let findBossFn, getNextSpawnFn, formatSpawnTimeFn, formatRemainingFn, visualLen, padL, padC, padR, detectLang, CMD_ALIAS, CMD_MAP, formatTsFn;
 let sendAllNotifsFn, removeBossReactionsFn, resetBossCycleFn, saveTimersFn, addHistoryFn, saveConfigFn, speakDefeatedFn, speakSetFn, speakMissedFn;
 let mainCtx, resolveTrackerByChannelFn, getSubBindingFn, hasSubTrackersFn, createSubTrackerFn, removeSubTrackerFn;
+let connectVoiceFn, disconnectVoiceFn;
 
 export function initCommands(deps) {
   config = deps.config;
@@ -42,6 +43,8 @@ export function initCommands(deps) {
   hasSubTrackersFn = deps.hasSubTrackers;
   createSubTrackerFn = deps.createSubTracker;
   removeSubTrackerFn = deps.removeSubTracker;
+  connectVoiceFn = deps.connectVoice;
+  disconnectVoiceFn = deps.disconnectVoice;
 }
 
 // ─── Rotation helper functions ──────────────────
@@ -938,9 +941,9 @@ export async function handleInteraction(interaction) {
 
   if (interaction.isCommand()) {
     const cmdName = interaction.commandName;
-    const isSetup = cmdName === 'setup' || cmdName === '설정' || cmdName === 'せってい';
+    const isSetup = cmdName === 'setup' || cmdName === '설정' || cmdName === 'せってい' || cmdName === '设置';
     const helpLang = interaction.locale?.startsWith('ko') ? 'ko' : interaction.locale?.startsWith('ja') ? 'ja' : interaction.locale?.startsWith('zh') ? 'zh' : 'en';
-    const isHelp = cmdName === 'astra' || cmdName === 'tracker_commands' || cmdName === '도움말' || cmdName === 'へるぷ';
+    const isHelp = cmdName === 'astra' || cmdName === 'tracker_commands' || cmdName === '도움말' || cmdName === 'へるぷ' || cmdName === '帮助';
     const isImport = cmdName === 'import' || cmdName === '가져오기' || cmdName === 'いんぽーと';
     const isExport = cmdName === 'export' || cmdName === '내보내기' || cmdName === 'エクスポート';
     const isRotation = cmdName === 'rotation' || cmdName === '로테이션' || cmdName === 'ローテーション';
@@ -1044,16 +1047,24 @@ export async function handleInteraction(interaction) {
       const voiceLang = interaction.options.getString('voice_language') || config.voiceLang || 'en';
       const pingHere = interaction.options.getBoolean('ping_here') ?? config.pingHere;
       const muteKransia = interaction.options.getBoolean('mute_kransia');
+      if (voiceCh && !voiceCh.isVoiceBased()) {
+        return interaction.reply({ content: 'Selected `voice_channel` is not a voice channel.', flags: MessageFlags.Ephemeral });
+      }
       if (enCh) config.channels.en = enCh.id;
       if (koCh) config.channels.ko = koCh.id;
       if (jaCh) config.channels.ja = jaCh.id;
       if (zhCh) config.channels.zh = zhCh.id;
-      if (voiceCh) { config.voice = voiceCh.id; }
+      const prevVoice = config.voice;
+      if (voiceCh) {
+        config.voice = voiceCh.id;
+        if (prevVoice && prevVoice !== voiceCh.id) disconnectVoiceFn?.();
+      }
       config.voiceLang = voiceLang;
       config.pingHere = pingHere;
       if (muteKransia !== null) config.muteKransia = muteKransia;
       await db.collection('config').doc('discordBot').set(config, { merge: false });
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (voiceCh) connectVoiceFn?.().catch(e => console.error('[VOICE] connect after setup failed:', e.message));
       const pingStatus = pingHere ? ` | @here: ${pingHere}` : '';
       const kransiaStatus = ` | Kransia: ${config.muteKransia ? '🔇' : '🔔'}`;
       return interaction.editReply({ content: tFn('setupSuccess', voiceLang) + pingStatus + kransiaStatus });

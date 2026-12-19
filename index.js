@@ -387,6 +387,8 @@ initCommands({
   speakDefeated: (bid, end, tid) => speakDefeated(bid, end, BOSSES_DATA, tid),
   speakSet: (bid, end, tid) => speakSet(bid, end, BOSSES_DATA, tid),
   speakMissed: (bid, end, tid) => speakMissed(bid, end, BOSSES_DATA, tid),
+  connectVoice: () => connectVoice(),
+  disconnectVoice: () => disconnectVoice(),
   notifMessageCache
 });
 
@@ -440,6 +442,7 @@ client.on('interactionCreate', async (interaction) => {
 client.once('clientReady', async () => {
   console.log(`✅ Bot logged in as ${client.user.tag}`);
   await loadConfig();
+  console.log(`✅ Voice channel: ${config.voice ? config.voice : 'not configured'}`);
   await loadTimersInto(mainCtx);
   await rebuildSubTrackers();
   {
@@ -613,7 +616,7 @@ client.once('clientReady', async () => {
       { name: 'korean_channel', nameLocalizations: { ko: '한국어_채널', ja: '韓国語チャンネル', 'zh-CN': '韩语频道' }, description: 'Korean notification channel', type: 7, required: false, descriptionLocalizations: { ko: '한국어 알림 채널', ja: '韓国語通知チャンネル', 'zh-CN': '韩语通知频道' } },
       { name: 'japanese_channel', nameLocalizations: { ko: '일본어_채널', ja: '日本語チャンネル', 'zh-CN': '日语频道' }, description: 'Japanese notification channel', type: 7, required: false, descriptionLocalizations: { ko: '일본어 알림 채널', ja: '日本語通知チャンネル', 'zh-CN': '日语通知频道' } },
       { name: 'chinese_channel', nameLocalizations: { ko: '중국어_채널', ja: '中国語チャンネル', 'zh-CN': '中文频道' }, description: 'Chinese notification channel', type: 7, required: false, descriptionLocalizations: { ko: '중국어 알림 채널', ja: '中国語通知チャンネル', 'zh-CN': '中文通知频道' } },
-      { name: 'voice_channel', nameLocalizations: { ko: '음성_채널', ja: '音声チャンネル', 'zh-CN': '语音频道' }, description: 'Voice channel (optional)', type: 7, required: false, descriptionLocalizations: { ko: '음성 채널 (선택)', ja: '音声チャンネル（任意）', 'zh-CN': '语音频道（可选）' } },
+      { name: 'voice_channel', nameLocalizations: { ko: '음성_채널', ja: '音声チャンネル', 'zh-CN': '语音频道' }, description: 'Voice channel (optional)', type: 7, required: false, channel_types: [2, 13], descriptionLocalizations: { ko: '음성 채널 (선택)', ja: '音声チャンネル（任意）', 'zh-CN': '语音频道（可选）' } },
       { name: 'voice_language', nameLocalizations: { ko: '음성_언어', ja: '音声言語', 'zh-CN': '语音语言' }, description: 'Voice language', type: 3, required: false,
         descriptionLocalizations: { ko: '음성 언어', ja: '音声言語', 'zh-CN': '语音语言' },
         choices: [
